@@ -3,19 +3,20 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SeWoB — Geospatial software engineering</title>
-    <meta name="description" content="SeWoB is a software engineering firm for geospatial challenges: spatial data pipelines, web mapping, and decision support for wicked problems.">
+    <title>SEWOB — Geospatial software engineering</title>
+    <meta name="description" content="SEWOB is a software engineering firm for geospatial challenges: spatial data pipelines, web mapping, and decision support for wicked problems.">
     <link rel="icon" href="assets/logo.png" type="image/png">
     <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/utrecht-data.js" defer></script>
     <script src="assets/main.js" defer></script>
 </head>
 <body>
     <a class="skip" href="#main">Skip to content</a>
 
     <header class="site-header">
-        <a class="brand" href="#top" aria-label="SeWoB home">
-            <img src="assets/logo.png" alt="" width="44" height="38">
-            <span>SeWoB</span>
+        <a class="brand" href="#top" aria-label="SEWOB home">
+            <img src="assets/logo.png" alt="" width="46" height="38">
+            <span>SEWOB</span>
         </a>
         <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
         <nav id="nav" class="nav">
@@ -34,42 +35,12 @@
             <div class="wrap hero-inner">
                 <p class="eyebrow">Geospatial software engineering</p>
                 <h1>Software for problems that have a <em>place</em>.</h1>
-                <p class="lede">SeWoB brings scientific state-of-the-art methods to wicked spatial problems, and engineers them into software people can rely on.</p>
+                <p class="lede">SEWOB brings scientific state-of-the-art methods to wicked spatial problems, and engineers them into software people can rely on.</p>
                 <div class="actions">
                     <a class="button" href="#contact">Discuss your challenge</a>
                     <a class="button ghost" href="#demo">Try the demo</a>
                 </div>
                 <p class="coords" aria-hidden="true">lat <span data-lat>52.000</span> · lon <span data-lon>5.000</span> · EPSG:4326</p>
-            </div>
-        </section>
-
-        <section class="section" aria-labelledby="problem-title">
-            <div class="wrap">
-                <p class="eyebrow">The problem</p>
-                <h2 id="problem-title">Some problems refuse to sit still.</h2>
-                <p class="intro">Where to build, what to protect, who carries the risk. These questions have no single right answer, and four things make them hard.</p>
-                <ol class="grid four">
-                    <li class="card">
-                        <span class="num">01</span>
-                        <h3>Wickedness</h3>
-                        <p>The definition of the problem shifts as you work on it. Every intervention changes the situation you set out to solve.</p>
-                    </li>
-                    <li class="card">
-                        <span class="num">02</span>
-                        <h3>Stakeholders</h3>
-                        <p>Residents, authorities, businesses and experts value different things. A good answer makes those trade-offs visible.</p>
-                    </li>
-                    <li class="card">
-                        <span class="num">03</span>
-                        <h3>Space</h3>
-                        <p>Effects differ from street to street and region to region. Averages hide exactly what matters.</p>
-                    </li>
-                    <li class="card">
-                        <span class="num">04</span>
-                        <h3>Uncertainty</h3>
-                        <p>Data is incomplete and the future is open. Decisions need to hold up when assumptions turn out wrong.</p>
-                    </li>
-                </ol>
             </div>
         </section>
 
@@ -94,9 +65,9 @@
                         <p class="tags"><span>SMCE</span><span>Scenarios</span><span>Sensitivity</span></p>
                     </li>
                     <li class="card">
-                        <h3>Earth observation</h3>
-                        <p>Processing chains for satellite and aerial imagery, from change detection to land-cover classification.</p>
-                        <p class="tags"><span>STAC</span><span>COG</span><span>Sentinel</span></p>
+                        <h3>QGIS and GIS tooling</h3>
+                        <p>Custom QGIS plugins, processing workflows and project setups, plus help choosing and connecting the GIS tools your team already uses.</p>
+                        <p class="tags"><span>QGIS</span><span>PyQGIS</span><span>GRASS GIS</span></p>
                     </li>
                     <li class="card">
                         <h3>Modelling and uncertainty</h3>
@@ -130,18 +101,24 @@
         <section class="section alt" id="demo" aria-labelledby="demo-title">
             <div class="wrap demo">
                 <div>
-                    <p class="eyebrow">Interactive demo</p>
-                    <h2 id="demo-title">Change the priorities, watch the map change.</h2>
-                    <p class="intro">A miniature spatial multi-criteria evaluation: where would you place a new facility? Move the sliders to weigh each criterion. The area and data are synthetic.</p>
-                    <label>Accessibility <output></output><input type="range" min="0" max="100" value="60" data-criterion="access"></label>
-                    <label>Flood safety <output></output><input type="range" min="0" max="100" value="80" data-criterion="flood"></label>
-                    <label>Nature protection <output></output><input type="range" min="0" max="100" value="40" data-criterion="nature"></label>
+                    <p class="eyebrow">Interactive demo · Utrecht</p>
+                    <h2 id="demo-title">Change the priorities, watch the city change.</h2>
+                    <p class="intro">A small spatial multi-criteria evaluation on a real map: where in Utrecht would you place a new facility? Weigh each criterion, then zoom in to inspect the result.</p>
+                    <label>Near a railway station <output></output><input type="range" min="0" max="100" value="70" data-criterion="station"></label>
+                    <label>Away from water <output></output><input type="range" min="0" max="100" value="40" data-criterion="water"></label>
+                    <label>Near green space <output></output><input type="range" min="0" max="100" value="50" data-criterion="green"></label>
+                    <label class="check"><input type="checkbox" id="overlay" checked> Show suitability layer</label>
+                    <p class="note">Illustrative only. Distances are straight lines, and this is not planning or flood-risk advice.</p>
                 </div>
                 <figure>
-                    <canvas id="smce" width="640" height="640" role="img" aria-label="Suitability map of a synthetic area"></canvas>
+                    <div class="map">
+                        <canvas id="smce" width="1600" height="1600" role="img" aria-label="Suitability map of Utrecht"></canvas>
+                        <button type="button" id="zoom" aria-pressed="false">Zoom in</button>
+                    </div>
                     <figcaption>
                         <span>Less suitable</span><span class="ramp" aria-hidden="true"></span><span>More suitable</span>
-                        <span class="key">○ best location · <i class="river"></i> river · <i class="road"></i> road</span>
+                        <span class="key">◎ best location · <i class="river"></i> water · <i class="road"></i> motorway · <i class="rail"></i> rail</span>
+                        <span class="credit">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://overturemaps.org">Overture Maps Foundation</a></span>
                     </figcaption>
                 </figure>
             </div>
@@ -178,7 +155,7 @@
                     <h2 id="about-title">Engineers who care where things are.</h2>
                 </div>
                 <div>
-                    <p>SeWoB is a software engineering firm focused on geospatial challenges. We sit between research and practice: we take methods that work in the literature and turn them into tools that work on a Tuesday morning.</p>
+                    <p>SEWOB is a software engineering firm focused on geospatial challenges. We sit between research and practice: we take methods that work in the literature and turn them into tools that work on a Tuesday morning.</p>
                     <ul class="values">
                         <li><strong>Open standards</strong> so your data stays yours.</li>
                         <li><strong>Reproducible results</strong> you can explain and defend.</li>
@@ -199,7 +176,7 @@
 
     <footer class="site-footer">
         <div class="wrap">
-            <span>© <span data-year>2027</span> SeWoB</span>
+            <span>© <span data-year>2027</span> SEWOB</span>
             <a href="#top">Back to top ↑</a>
         </div>
     </footer>

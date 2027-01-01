@@ -63,71 +63,127 @@ document.querySelector('.hero').addEventListener('pointermove', (e) => {
     document.querySelector('[data-lon]').textContent = (4 + 2 * (e.clientX - box.left) / box.width).toFixed(3);
 });
 
-// Demo: weighted spatial multi-criteria evaluation on synthetic layers
+// Demo: weighted spatial multi-criteria evaluation on a map of Utrecht.
+// UTRECHT comes from utrecht-data.js: distance grids built from open map data.
 const map = document.getElementById('smce');
 const sliders = [...document.querySelectorAll('[data-criterion]')];
-const CELLS = 32;
-const riverX = (y) => 0.32 + 0.1 * Math.sin(y * 6);
-const roadY = (x) => 0.68 - 0.35 * x;
-const clamp = (v) => Math.max(0, Math.min(1, v));
+const overlay = document.getElementById('overlay');
+const zoomButton = document.getElementById('zoom');
+const { grid } = UTRECHT;
+const decode = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+const excluded = decode(UTRECHT.excluded);
+
+// Turn distance in metres into a 0..1 suitability score per cell
+const layer = (name, score) => Float32Array.from(decode(UTRECHT[name]), (v) => score(v * UTRECHT.step));
 const layers = {
-    access: (x, y) => clamp(1 - Math.abs(y - roadY(x)) * 2.5),
-    flood: (x, y) => clamp(Math.abs(x - riverX(y)) * 2 + elevation(x, y) * 0.6),
-    nature: (x, y) => clamp(Math.hypot(x - 0.75, y - 0.35) * 2),
+    station: layer('station', (d) => Math.exp(-d / 1200)),
+    water: layer('water', (d) => 1 - Math.exp(-d / 200)),
+    green: layer('green', (d) => Math.exp(-d / 400)),
 };
 
-function drawLine(ctx, point, colour) {
-    ctx.beginPath();
-    for (let t = 0; t <= 1.001; t += 0.02) {
-        const [x, y] = point(t);
-        ctx.lineTo(x * map.width, y * map.height);
-    }
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = 5;
-    ctx.stroke();
-}
+const heat = document.createElement('canvas');
+heat.width = heat.height = grid;
+const basemap = new Image();
+let best = null;
+let zoom = null; // centre of the zoomed view, as fractions of the map
 
-function drawMap() {
-    const ctx = map.getContext('2d');
+function evaluate() {
     const total = sliders.reduce((sum, s) => sum + Number(s.value), 0);
-    const size = map.width / CELLS;
-    let best = null;
-    const cells = [];
     sliders.forEach((s) => {
         const share = total ? Math.round(100 * s.value / total) : 0;
         s.parentElement.querySelector('output').textContent = `${share}%`;
     });
-    for (let i = 0; i < CELLS; i++) {
-        for (let j = 0; j < CELLS; j++) {
-            const x = (i + 0.5) / CELLS;
-            const y = (j + 0.5) / CELLS;
-            const score = total ? sliders.reduce(
-                (sum, s) => sum + s.value * layers[s.dataset.criterion](x, y), 0) / total : 0;
-            // Constraint: the river bed itself is excluded
-            const excluded = Math.abs(x - riverX(y)) < 0.03;
-            if (total && !excluded && (!best || score > best.score)) best = { x, y, score };
-            cells.push({ i, j, score });
+    const scores = new Float32Array(grid * grid);
+    let low = Infinity;
+    let high = -Infinity;
+    best = null;
+    for (let k = 0; k < scores.length; k++) {
+        if (!total || excluded[k]) continue; // constraint: open water is excluded
+        scores[k] = sliders.reduce((sum, s) => sum + s.value * layers[s.dataset.criterion][k], 0) / total;
+        low = Math.min(low, scores[k]);
+        if (scores[k] > high) {
+            high = scores[k];
+            best = { x: (k % grid + 0.5) / grid, y: (Math.floor(k / grid) + 0.5) / grid };
         }
     }
     // Stretch colours over the range of scores so differences stay visible
-    const low = Math.min(...cells.map((c) => c.score));
-    const range = Math.max(...cells.map((c) => c.score)) - low || 1;
-    cells.forEach(({ i, j, score }) => {
-        const t = ((score - low) / range) ** 1.6;
-        ctx.fillStyle = `rgb(${16 - 16 * t}, ${36 + 194 * t}, ${32 + 105 * t})`;
-        ctx.fillRect(i * size, j * size, size - 1, size - 1);
-    });
-    drawLine(ctx, (t) => [riverX(t), t], '#4aa8ff');
-    drawLine(ctx, (t) => [t, roadY(t)], '#e8f2ef');
-    if (best) {
-        ctx.beginPath();
-        // Keep the marker fully inside the map
-        const inside = (v) => Math.max(20, Math.min(map.width - 20, v * map.width));
-        ctx.arc(inside(best.x), inside(best.y), 16, 0, Math.PI * 2);
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 6;
-        ctx.stroke();
+    const ctx = heat.getContext('2d');
+    const pixels = ctx.createImageData(grid, grid);
+    for (let k = 0; k < scores.length; k++) {
+        if (!total || excluded[k]) continue;
+        const t = ((scores[k] - low) / (high - low || 1)) ** 2;
+        pixels.data.set([0, 255, 140, 170 * t], k * 4);
     }
+    ctx.putImageData(pixels, 0, 0);
+    render();
 }
-sliders.forEach((s) => s.addEventListener('input', drawMap));
-drawMap();
+
+function render() {
+    const ctx = map.getContext('2d');
+    const scale = zoom ? 3 : 1;
+    const size = map.width * scale;
+    // Keep the zoomed view inside the map
+    const offset = (c) => Math.max(map.width - size, Math.min(0, map.width / 2 - c * size));
+    const left = zoom ? offset(zoom.x) : 0;
+    const top = zoom ? offset(zoom.y) : 0;
+    ctx.fillStyle = '#0c1816';
+    ctx.fillRect(0, 0, map.width, map.height);
+    if (basemap.complete) ctx.drawImage(basemap, left, top, size, size);
+    if (overlay.checked) ctx.drawImage(heat, left, top, size, size);
+
+    const text = map.width / Math.max(map.clientWidth, 1); // canvas pixels per CSS pixel
+    ctx.lineJoin = 'round';
+    ctx.font = `600 ${11 * text}px system-ui, sans-serif`;
+    const label = (name, x, y, dot) => {
+        const px = left + x * size;
+        const py = top + y * size;
+        if (dot) {
+            ctx.beginPath();
+            ctx.arc(px, py, 4 * text, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff';
+            ctx.fill();
+        }
+        ctx.textAlign = dot ? 'left' : 'center';
+        ctx.lineWidth = 3 * text;
+        ctx.strokeStyle = '#07110f';
+        ctx.strokeText(name, px + (dot ? 7 * text : 0), py + 4 * text);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(name, px + (dot ? 7 * text : 0), py + 4 * text);
+    };
+    if (best) {
+        [[14, '#07110f', 7], [14, '#fff', 3], [5, '#fff', 3]].forEach(([radius, colour, width]) => {
+            ctx.beginPath();
+            ctx.arc(left + best.x * size, top + best.y * size, radius * text, 0, Math.PI * 2);
+            ctx.strokeStyle = colour;
+            ctx.lineWidth = width * text;
+            ctx.stroke();
+        });
+    }
+
+    // Labels go on top; neighbourhood names are dropped when there is no room
+    if (zoom || map.clientWidth > 450) {
+        UTRECHT.places.forEach(([name, x, y]) => label(name, x, y, false));
+    }
+    UTRECHT.stations.forEach(([name, x, y]) => label(name, x, y, true));
+}
+
+function setZoom(centre) {
+    zoom = centre;
+    zoomButton.textContent = zoom ? 'Zoom out' : 'Zoom in';
+    zoomButton.setAttribute('aria-pressed', String(Boolean(zoom)));
+    map.classList.toggle('zoomed', Boolean(zoom));
+    render();
+}
+
+// Click the map to zoom in on that spot, click again to zoom out
+map.addEventListener('click', (e) => {
+    const box = map.getBoundingClientRect();
+    setZoom(zoom ? null : { x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height });
+});
+zoomButton.addEventListener('click', () => setZoom(zoom ? null : best || { x: 0.5, y: 0.5 }));
+sliders.forEach((s) => s.addEventListener('input', evaluate));
+overlay.addEventListener('change', render);
+new ResizeObserver(render).observe(map);
+basemap.onload = render;
+basemap.src = 'assets/utrecht.webp';
+evaluate();
